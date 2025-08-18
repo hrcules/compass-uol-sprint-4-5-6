@@ -2,15 +2,17 @@ from dotenv import load_dotenv
 import os
 import boto3
 
-# Configurações iniciais
-BUCKET_NAME = 'scholarship-invoices-squad4'
-REGION = 'us-east-1'
-
 # Carrega as variáveis do arquivo .env
 load_dotenv()
 
 # Lê o nome do perfil do ambiente
 aws_profile = os.getenv("AWS_PROFILE")
+bucket_name = os.getenv("BUCKET_NAME")
+region = os.getenv("REGION")
+
+# Configurações iniciais
+BUCKET_NAME = bucket_name
+REGION = region
 
 # Cria uma sessão usando o perfil SSO correto
 session = boto3.Session(profile_name=aws_profile)
