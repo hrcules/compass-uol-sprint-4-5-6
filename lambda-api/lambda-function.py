@@ -5,9 +5,13 @@ import traceback
 
 from requests_toolbelt.multipart import decoder
 
+s3_client = boto3.client("s3")
+textract_client = boto3.client("textract")
+
 
 def lambda_handler(event, context):
     BUCKET_NAME = "dataset-textract-nf"
+
     try:
         body_bytes = base64.b64decode(event["body"])
         content_type = event["headers"].get("content-type")
@@ -16,19 +20,15 @@ def lambda_handler(event, context):
             raise ValueError("'content-type' faltante.")
 
         multipart_data = decoder.MultipartDecoder(body_bytes, content_type)
-
         filename = "unknown_file"
         file_content = None
-        other_form_fields = {}
 
         for part in multipart_data.parts:
             headers = {
                 k.decode("utf-8").lower(): v.decode("utf-8")
                 for k, v in part.headers.items()
             }
-
             disposition = headers.get("content-disposition")
-
             if not disposition:
                 continue
 
@@ -36,36 +36,48 @@ def lambda_handler(event, context):
                 params = dict(
                     x.strip().split("=") for x in disposition.split(";") if "=" in x
                 )
-                filename = params.get("filename", '"unknown_file"').strip('"')
+                filename = params.get("filename", '"unknown_file"').strip('"').strip()
                 file_content = part.content
 
-            elif "name" in disposition:
-                params = dict(
-                    x.strip().split("=") for x in disposition.split(";") if "=" in x
-                )
-                field_name = params.get("name", '"unknown_field"').strip('"')
-                other_form_fields[field_name] = part.text
-
         if file_content is None:
-            raise ValueError("Nenhum arquivo encontrado no form com o campo 'file'.")
+            raise ValueError("Nenhum arquivo encontrado no form.")
 
-        s3 = boto3.client("s3")
-        s3.put_object(Bucket=BUCKET_NAME, Key=filename, Body=file_content)
+        supported_formats = (".jpg", ".jpeg", ".png", ".pdf", ".tiff")
+        if not filename.lower().endswith(supported_formats):
+            error_message = f"Formato de arquivo unsupported. Use um dos seguintes: {supported_formats}"
+            raise ValueError(error_message)
 
-        print(f"Arquivo recebido: {filename}")
-        print(f"Tamanho do arquivo: {len(file_content)} bytes")
-        print(f"Outros campos: {other_form_fields}")
+        object_key = f"NF/{filename}"
+
+        s3_client.put_object(Bucket=BUCKET_NAME, Key=object_key, Body=file_content)
+
+        response = textract_client.analyze_expense(
+            Document={'S3Object': {'Bucket': BUCKET_NAME, 'Name': object_key}}
+        )
+
+        extracted_data = {}
+        for expense_doc in response.get("ExpenseDocuments", []):
+            for summary_field in expense_doc.get("SummaryFields", []):
+                field_type = summary_field.get("Type", {}).get("Text")
+                field_value = summary_field.get("ValueDetection", {}).get("Text")
+                if field_type and field_value:
+                    extracted_data[field_type] = field_value
+
+        print(f"Dados extraídos: {extracted_data}")
 
         return {
             "statusCode": 200,
             "body": json.dumps(
                 {
-                    "message": f"Arquivo {filename} recebido com sucesso.",
-                    "fields": other_form_fields,
+                    "message": "Arquivo processado e dados coletados com sucesso.",
+                    "filename": filename,
+                    "extracted_data": extracted_data,
                 }
             ),
         }
 
+    except ValueError as e:
+        return {"statusCode": 400, "body": json.dumps({"message": str(e)})}
     except Exception as e:
         print(traceback.format_exc())
         return {
