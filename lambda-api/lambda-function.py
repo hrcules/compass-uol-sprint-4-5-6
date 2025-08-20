@@ -17,7 +17,10 @@ def lambda_handler(event, context):
         content_type = event["headers"].get("content-type")
 
         if not content_type:
-            raise ValueError("'content-type' faltante.")
+            return {
+                "statusCode": 400,  
+                "body": json.dumps({"message": "'content-type' faltante."}),
+            }
 
         multipart_data = decoder.MultipartDecoder(body_bytes, content_type)
         filename = "unknown_file"
@@ -40,13 +43,22 @@ def lambda_handler(event, context):
                 file_content = part.content
 
         if file_content is None:
-            raise ValueError("Nenhum arquivo encontrado no form.")
+            return{
+                "statusCode": 400, 
+                "body": json.dumps({"message": "Nenhum arquivo encontrado no form."}),
+            }
 
         supported_formats = (".jpg", ".jpeg", ".png", ".pdf", ".tiff")
         if not filename.lower().endswith(supported_formats):
-            error_message = f"Formato de arquivo unsupported. Use um dos seguintes: {supported_formats}"
-            raise ValueError(error_message)
-
+            return {
+                "statusCode": 415,  
+                "body": json.dumps(
+                    {
+                        "message": f"Formato de arquivo inválido. Suportados: {supported_formats}"
+                    }
+                ),
+            }
+            
         object_key = f"NF/{filename}"
 
         s3_client.put_object(Bucket=BUCKET_NAME, Key=object_key, Body=file_content)
@@ -63,10 +75,18 @@ def lambda_handler(event, context):
                 if field_type and field_value:
                     extracted_data[field_type] = field_value
 
+        if not extracted_data:
+            return {
+                "statusCode": 200,  
+                "body": json.dumps(
+                    {"message": "Arquivo processado, mas nenhum dado foi extraído."}
+                ),
+            }
+
         print(f"Dados extraídos: {extracted_data}")
 
         return {
-            "statusCode": 200,
+            "statusCode": 201,
             "body": json.dumps(
                 {
                     "message": "Arquivo processado e dados coletados com sucesso.",
