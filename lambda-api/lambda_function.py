@@ -1,7 +1,7 @@
 import base64
 import json
 import traceback
-from typing import Any
+from typing import Any    
 
 import boto3
 import spacy
@@ -11,9 +11,7 @@ from spacy.matcher import Matcher
 s3_client = boto3.client("s3")
 textract_client = boto3.client("textract")
 
-
 nlp = spacy.load("pt_core_news_md")
-
 
 def structure_nf_data(textract_response) -> dict[str, Any]:
     summary_fields = {}
@@ -103,13 +101,14 @@ def structure_nf_data(textract_response) -> dict[str, Any]:
 
     return output
 
-
 def lambda_handler(event, context):
-    BUCKET_NAME = "dataset-textract-nf"
+    BUCKET_NAME = "api-lambda-nfs"
     try:
         body_bytes = base64.b64decode(event["body"])
-        content_type = event["headers"].get("content-type")
-
+        
+        headers = {k.lower(): v for k, v in event["headers"].items()}
+        content_type = headers.get("content-type")
+        
         if not content_type:
             return {
                 "statusCode": 400,
@@ -121,11 +120,11 @@ def lambda_handler(event, context):
         file_content = None
 
         for part in multipart_data.parts:
-            headers = {
+            part_headers = {
                 k.decode("utf-8").lower(): v.decode("utf-8")
                 for k, v in part.headers.items()
             }
-            disposition = headers.get("content-disposition")
+            disposition = part_headers.get("content-disposition")
             if not disposition:
                 continue
             if "filename" in disposition:
