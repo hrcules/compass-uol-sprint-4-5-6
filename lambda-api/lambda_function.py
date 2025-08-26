@@ -15,7 +15,7 @@ textract_client = boto3.client("textract")
 nlp = spacy.load("pt_core_news_md")
 
 
-def structure_nf_data(textract_response) -> dict[str, Any]:
+def structure_nf_data(textract_response, text_response) -> dict[str, Any]:
     summary_fields = {}
     for expense_doc in textract_response.get("ExpenseDocuments", []):
         for summary_field in expense_doc.get("SummaryFields", []):
@@ -25,7 +25,7 @@ def structure_nf_data(textract_response) -> dict[str, Any]:
                 summary_fields[field_type] = field_value
 
     full_text = ""
-    for block in textract_response.get("Blocks", []):
+    for block in text_response.get("Blocks", []):
         if block.get("BlockType") == "LINE":
             full_text += block.get("Text", "") + "\n"
     doc = nlp(full_text)
@@ -90,18 +90,50 @@ def structure_nf_data(textract_response) -> dict[str, Any]:
         )
         output["valor_total"] = cleaned_value.replace(",", ".")
 
-    for token in doc:
-        if token.lower_ in ["dinheiro"]:
-            output["forma_pgto"] = "dinheiro"
-            break
-        if token.lower_ in ["pix"]:
-            output["forma_pgto"] = "pix"
-            break
-        if token.lower_ in ["cartao", "cartão"]:
-            output["forma_pgto"] = "cartao"
-            break
+    full_text_lower = full_text.lower()
+    if "pix" in full_text_lower:
+        output["forma_pgto"] = "pix"
+    elif any(word in full_text_lower for word in ["dinheiro", "especie", "espécie"]):
+        output["forma_pgto"] = "dinheiro"
+    elif any(
+        word in full_text_lower
+        for word in ["cartao", "cartão", "debito", "débito", "credito", "crédito"]
+    ):
+        output["forma_pgto"] = "cartao"
 
     return output
+
+
+# função que processa e armazena a nota fiscal
+def process_and_store_invoice(bucket_name, filename, file_content):
+    temp_key = f"temp/{filename}"
+    s3_client.put_object(Bucket=bucket_name, Key=temp_key, Body=file_content)
+
+    expense_response = textract_client.analyze_expense(
+        Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}}
+    )
+
+    text_response = textract_client.detect_document_text(
+        Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}}
+    )
+
+    final_data = structure_nf_data(expense_response, text_response)
+
+    payment_method = final_data.get("forma_pgto", "outros")
+    if payment_method in ["dinheiro", "pix"]:
+        folder = "Dinheiro"
+    else:
+        folder = "Outros"
+
+    final_key = f"NF/{folder}/{filename}"
+    s3_client.copy_object(
+        Bucket=bucket_name,
+        CopySource={"Bucket": bucket_name, "Key": temp_key},
+        Key=final_key,
+    )
+    s3_client.delete_object(Bucket=bucket_name, Key=temp_key)
+
+    return final_data
 
 
 def lambda_handler(event, context):
@@ -154,14 +186,7 @@ def lambda_handler(event, context):
                 ),
             }
 
-        object_key = f"NF/{filename}"
-        s3_client.put_object(Bucket=BUCKET_NAME, Key=object_key, Body=file_content)
-
-        response = textract_client.analyze_expense(
-            Document={"S3Object": {"Bucket": BUCKET_NAME, "Name": object_key}}
-        )
-
-        final_data = structure_nf_data(response)
+        final_data = process_and_store_invoice(BUCKET_NAME, filename, file_content)
 
         return {
             "statusCode": 201,
