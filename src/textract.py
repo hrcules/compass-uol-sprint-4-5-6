@@ -1,6 +1,7 @@
 import boto3
 import json
 import logging
+from nlp_processor import tratar_dados
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -8,20 +9,24 @@ logger.setLevel(logging.INFO)
 textract = boto3.client('textract', region_name="us-east-1")
 
 def usar_textract(file_key, bucket_name):
-
+    
     dados_extraidos = {}
+    #dados_extraidos_expense = {}
     
     logger.info(f"Processando arquivo: {file_key}")
-    expense_response = textract.analyze_expense(
-            Document={"S3Object": {"Bucket": bucket_name, "Name": file_key}}
-        )
+    doctext_response = textract.detect_document_text(Document={"S3Object": {"Bucket": bucket_name, "Name": file_key}})
     
-    if expense_response:
+    if doctext_response:
         logger.info(f"Arquivo processado com sucesso: {file_key}")
 
-    montar_campos_expense(expense_response, dados_extraidos)
+    campos_montados = montar_campos_texto(doctext_response)
 
-    return dados_extraidos
+    dados_extraidos_spacy = tratar_dados(campos_montados)
+
+
+    return dados_extraidos_spacy
+
+
 
 def montar_campos_expense(expense_response, fields):
 
@@ -32,3 +37,12 @@ def montar_campos_expense(expense_response, fields):
             
             if key and value:
                 fields[key] = value
+
+def montar_campos_texto(doctext_response):
+    blocks = doctext_response.get("Blocks", [])
+    lines = [
+        line_block.get('Text', '')
+        for line_block in blocks
+        if line_block.get('BlockType') == 'LINE' and line_block.get('Text')
+    ]
+    return lines
