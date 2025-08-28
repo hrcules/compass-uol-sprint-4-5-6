@@ -10,11 +10,12 @@ def lambda_handler(event, context):
     try:
         imagem_key = receber_arquivo(event)
 
-        result = usar_textract(imagem_key, S3_BUCKET)
+        result_textract = usar_textract(imagem_key, S3_BUCKET)
+        
 
         return {
             "statusCode": 200,
-            "body": json.dumps({"message": "Imagem processada", "dados": result}, indent=4, ensure_ascii=False)
+            "body": json.dumps({"message": "Imagem processada", "dados": result_textract}, indent=4, ensure_ascii=False)
         }
 
     except Exception as e:
