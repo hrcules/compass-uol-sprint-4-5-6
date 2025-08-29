@@ -22,12 +22,13 @@ def structure_nf_data(textract_response, text_response) -> dict[str, Any]:
             field_type = summary_field.get("Type", {}).get("Text")
             field_value = summary_field.get("ValueDetection", {}).get("Text")
             if field_type and field_value:
-                summary_fields[field_type] = field_value
+                cleaned_value = field_value.replace('\n', ' ').replace('\r', ' ').strip()
+                summary_fields[field_type] = cleaned_value
 
     full_text = ""
     for block in text_response.get("Blocks", []):
         if block.get("BlockType") == "LINE":
-            full_text += block.get("Text", "") + "\n"
+            full_text += block.get("Text", "") + " "
     doc = nlp(full_text)
 
     matcher = Matcher(nlp.vocab)
