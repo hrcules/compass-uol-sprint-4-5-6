@@ -6,16 +6,13 @@ import email
 import urllib.request
 import traceback
  
-# Variáveis de ambiente
 BucketName = os.environ.get("BUCKET_NAME")
 gemini_api_key = os.environ.get("GEMINI_API_KEY")
  
-# Clientes AWS
 S3Client = boto3.client("s3")
 TextractClient = boto3.client("textract")
  
 def ExtractTextFromDocument(file_bytes: bytes) -> list:
-    """Extrai linhas de texto usando AWS Textract."""
     response = TextractClient.detect_document_text(Document={"Bytes": file_bytes})
     return [
         block["Text"]
@@ -24,7 +21,6 @@ def ExtractTextFromDocument(file_bytes: bytes) -> list:
     ]
  
 def extrair_dados(extrair_texto: str) -> dict:
-    """Envia texto para API Gemini e retorna dados estruturados."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_api_key}"
     prompt = f"""
     Analise o texto de uma nota fiscal e retorne um objeto JSON com os campos:
@@ -61,7 +57,6 @@ def extrair_dados(extrair_texto: str) -> dict:
             response_body = json.loads(response.read())
             json_response_text = response_body["candidates"][0]["content"]["parts"][0]["text"]
  
-            # Remove marcação de bloco de código, se existir
             if json_response_text.strip().startswith("```json"):
                 json_response_text = json_response_text.strip()[7:-3]
  
@@ -74,7 +69,6 @@ def extrair_dados(extrair_texto: str) -> dict:
         return {"erro": "Falha ao processar com Gemini"}
  
 def mover_para_pasta_pagamento(bucket, key, forma_pgto):
-    """Move o arquivo para a pasta correta no S3 com base na forma de pagamento."""
     forma_pgto_normalizada = (forma_pgto or "").strip().lower()
  
     if forma_pgto_normalizada == "dinheiro":
@@ -86,14 +80,12 @@ def mover_para_pasta_pagamento(bucket, key, forma_pgto):
  
     novo_key = f"{pasta_destino}{os.path.basename(key)}"
  
-    # Copia para nova pasta
     S3Client.copy_object(
         Bucket=bucket,
         CopySource={'Bucket': bucket, 'Key': key},
         Key=novo_key
     )
  
-    # Remove original
     S3Client.delete_object(Bucket=bucket, Key=key)
  
     print(f"Arquivo movido para {novo_key}")
@@ -125,22 +117,17 @@ def lambda_handler(event, context):
             if part.get_filename():
                 file_content = part.get_payload(decode=True)
  
-                # Salva no S3 (pasta raiz temporária)
                 original_key = part.get_filename()
                 S3Client.put_object(Bucket=BucketName, Key=original_key, Body=file_content)
  
-                # Extrai texto
                 extracted_lines = ExtractTextFromDocument(file_content)
  
-                # Extrai dados estruturados
                 dados_nf = extrair_dados("\n".join(extracted_lines))
  
-                # Move para pasta correta no S3
                 if "forma_pgto" in dados_nf:
                     novo_key = mover_para_pasta_pagamento(BucketName, original_key, dados_nf["forma_pgto"])
                     dados_nf["arquivo_s3"] = novo_key
  
-                # Retorna dados
                 return {
                     "statusCode": 200,
                     "body": json.dumps(dados_nf, ensure_ascii=False)
