@@ -3,10 +3,13 @@ import base64
 import os
 import boto3
 import email
+import urllib.parse
+import urllib.request
 
-BucketName = os.environ.get("BUCKET_NAME", "bucket-projeto3-iara")
+BucketName = os.environ.get("BUCKET_NAME")
 S3Client = boto3.client("s3")
 TextractClient = boto3.client("textract")
+gemini_api_key = os.environ.get("GEMINI_API_KEY")
 
 def ExtractTextFromDocument(FileBytes: bytes) -> list:
     Response = TextractClient.detect_document_text(Document={"Bytes": FileBytes})
@@ -71,3 +74,51 @@ def lambda_handler(Event, Context):
             "statusCode": 500,
             "body": json.dumps({"error": str(e)}),
         }
+
+def extrair_dados(extrair_texto):
+    url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    prompt = f"""
+            Análise o texto de uma nota fiscal e retorne um objeto com um json e retorne os campos: 
+            "nome_emissor": "<nome-fornecedor>",
+            "CNPJ_emissor": "00.000.000/0000-00",
+            "endereco_emissor": "<endereco-fornecedor>",
+            "CNPJ_CPF_consumidor": "000.000.000-00",
+            "data_emissao": "00/00/0000",
+            "numero_nota_fiscal": "123456",
+            "serie_nota_fiscal": "123",
+            "valor_total": "0000.00",
+            "forma_pgto": "<dinheiropix/outros>"
+           
+            Importante: para campos não identificados, colocar None.
+            Texto da nota fiscal: 
+            ---
+            {extrair_texto}
+            ---    
+            """
+    data = {
+        "content": [{
+            "parts": [{
+                "text": prompt
+            }]
+        }]
+    }    
+
+    json_data = json.dumps(data).encode("utf-8")
+    req = urllib.request.Request(url, data=json_data, headers={'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(req) as response: 
+            response_body = json.loads(response.read())
+            json_response_text = response_body["candidates"][0]["content"]['parts'][0]['text']
+            
+            if json_response_text.strip().startswith("```json"):
+                json_response_text = json_response_text.strip()[7:-3]
+            
+            print(json_response_text)
+            return json.loads(json_response_text)
+   
+    except Exception as e:
+        print(f"Erro ao chamar a api {e}")
+       
+        if hasattr(e, "read"):
+            print(f"Detalhe do erro: {e.read().decode()}")
+    
