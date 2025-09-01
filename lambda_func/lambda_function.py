@@ -3,7 +3,6 @@ import base64
 import os
 import boto3
 import email
-import urllib.parse
 import urllib.request
 
 BucketName = os.environ.get("BUCKET_NAME")
