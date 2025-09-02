@@ -1,3 +1,5 @@
+from app.core import nfe_utils
+
 # <BLOCKTYPE/LABEL>: <name>
 # Associação do dado baseado no tipo/label do bloco
 DATA_GUIDE = {
@@ -24,6 +26,13 @@ DATA_GUIDE = {
     "AMOUNT_PAID": "forma_pgto"
 }
 
+# <BLOCKTYPE>: [LABELDETECTION ...]
+# Algumas variações existentes para aquele tipo de bloco
+ALLOWED_LABEL_PATTERNS = {
+    "INVOICE_RECEIPT_ID": ["extrato n°", "extrato no.", "sat n°", "sat no."],
+    "OTHER": ["cnpj", "cpf/cnpj do consumidor", "cpf/cnpj consumidor", "cpf", "sat no."]
+}
+
 ALLOWED_TYPES = [
     "OTHER",
     "VENDOR_NAME",
@@ -33,6 +42,17 @@ ALLOWED_TYPES = [
     "TOTAL",
     "AMOUNT_PAID"
 ]
+
+
+def getLabelText(blockData):
+    if (blockData.get("Label") is not None):
+        return blockData["Label"].replace("\n", "")
+    return ""
+
+def getValueText(blockData):
+    if (blockData.get("Value") is not None):
+        return blockData["Value"].replace("\n", "")
+    return ""
 
 # Retorna um hashmap mais compacto, contendo apenas as informações que vamos usar
 def extractBlockData(data):
@@ -48,6 +68,53 @@ def extractBlockData(data):
         "Confidence": confidence
     }
 
+# Atualiza os dados correspondentes à key passada
+def updateData(key, newData, data):
+    DATA_TYPES = {
+        "nome_emissor": str,
+        "CNPJ_emissor": int,
+        "endereco_emissor": str,
+        "CNPJ_CPF_consumidor": int,
+        "data_emissao": str,
+        "numero_nota_fiscal": int,
+        "serie_nota_fiscal": int,
+        "valor_total": float,
+        "forma_pgto": str
+    }
+
+    EXTRACT_FUNCS = {
+        "nome_emissor": getValueText,
+        "endereco_emissor": getValueText,
+        "data_emissao": getValueText,
+        "valor_total": getValueText,
+        "forma_pgto": getLabelText
+    }
+
+    dtype = DATA_TYPES.get(key)
+    output = ""
+    
+    # Formatamos o output baseado no tipo da key
+    if (dtype == int):
+        label = nfe_utils.extractDigits(newData.get("Label"))
+        value = nfe_utils.extractDigits(newData.get("Value"))
+        output = label if nfe_utils.toInteger(label) else value if nfe_utils.toInteger(value) else ""
+
+    elif (dtype == float):
+        label = nfe_utils.extractFloat(newData.get("Label"))
+        value = nfe_utils.extractFloat(newData.get("Value"))
+        output = label if nfe_utils.toFloat(label) else value if nfe_utils.toFloat(value) else ""
+        output = nfe_utils.inferDecimal(output)
+    
+    # Se for <str> acessamos a função correspondente para decidir se usa 'Label' ou 'Value'
+    elif key in EXTRACT_FUNCS:
+        output = EXTRACT_FUNCS[key](newData)
+
+    newData["Output"] = output
+
+    # Se os novos dados forem mais confiáveis do que o existente, fazemos a substituição
+    if key not in data or newData["Confidence"] > data[key]["Confidence"]:
+        data[key] = newData
+
 def analyzeJson(json):
     data = {}
     
@@ -56,5 +123,20 @@ def analyzeJson(json):
         
         if textType.upper() not in ALLOWED_TYPES:
             continue
+            
+        blockData = extractBlockData(value)
+
+        labelLower = blockData.get("Label") and blockData["Label"].lower()
+        labelUpper = blockData.get("Label") and blockData["Label"].upper()
+        
+        if (textType == "OTHER"):
+            if (labelLower in ALLOWED_LABEL_PATTERNS["OTHER"] and DATA_GUIDE.get(labelUpper)):
+                updateData(DATA_GUIDE[labelUpper], blockData, data)
+        
+        else:
+            if (ALLOWED_LABEL_PATTERNS.get(textType) and labelLower in ALLOWED_LABEL_PATTERNS[textType]):
+                updateData(DATA_GUIDE[labelUpper], blockData, data)
+            elif DATA_GUIDE.get(textType):
+                updateData(DATA_GUIDE[textType], blockData, data)
     
     return data
