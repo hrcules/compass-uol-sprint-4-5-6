@@ -1,5 +1,5 @@
 from receberArquivo import receber_arquivo
-from textract import usar_textract
+from textract import usar_textract, salvar
 import json
 import boto3
 import os
@@ -12,10 +12,11 @@ def lambda_handler(event, context):
 
         result_textract = usar_textract(imagem_key, S3_BUCKET)
         
+        save = salvar(imagem_key, S3_BUCKET, result_textract)
 
         return {
             "statusCode": 200,
-            "body": json.dumps({"message": "Imagem processada", "dados": result_textract}, indent=4, ensure_ascii=False)
+            "body": json.dumps({"message": "Imagem processada", "dados": result_textract, "destino" : save}, indent=4, ensure_ascii=False)
         }
 
     except Exception as e:

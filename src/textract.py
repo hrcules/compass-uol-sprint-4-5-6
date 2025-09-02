@@ -10,9 +10,6 @@ textract = boto3.client('textract', region_name="us-east-1")
 
 def usar_textract(file_key, bucket_name):
     
-    dados_extraidos = {}
-    #dados_extraidos_expense = {}
-    
     logger.info(f"Processando arquivo: {file_key}")
     doctext_response = textract.detect_document_text(Document={"S3Object": {"Bucket": bucket_name, "Name": file_key}})
     
@@ -46,3 +43,23 @@ def montar_campos_texto(doctext_response):
         if line_block.get('BlockType') == 'LINE' and line_block.get('Text')
     ]
     return lines
+
+def salvar(file_key, bucket_name, dados_extraidos):
+    s3 = boto3.client("s3")
+
+    imagem = file_key.split("/")[-1]
+
+    destino = ""
+
+    if dados_extraidos["forma_pgto"] == "dinheiro/pix":
+        destino = f"dinheiro-pix/{imagem}"
+    else:
+        destino = f"outros/{imagem}"
+
+    s3.copy_object(
+        Bucket = f"{bucket_name}",
+        CopySource = {"Bucket" : f"{bucket_name}","Key" : f"{file_key}"},
+        Key = destino
+    )
+
+    return destino
