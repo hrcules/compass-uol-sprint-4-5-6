@@ -14,6 +14,7 @@ As notas são classificadas em pastas distintas no S3 (`dinheiro` ou `outros`) d
 
 ## 📁 ESTRUTURA DE PASTAS
 
+```basht
 📁 sprints-4-5-6-junho/
 ├── 📁assets/                       # Diagramas, imagens e exemplos de notas fiscais
 │   └── NFs/                         # Notas fiscais de exemplo
@@ -22,6 +23,7 @@ As notas são classificadas em pastas distintas no S3 (`dinheiro` ou `outros`) d
 │   └── requirements.txt             # Dependências da Lambda
 ├── create_bucket.py                 # Script para criar bucket no S3
 └── README.md                        # Documentação do projeto
+```
 
 ***
 
