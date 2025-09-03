@@ -1,63 +1,44 @@
 from app.core import nfe_utils
-
-# <BLOCKTYPE/LABEL>: <name>
-# Associação do dado baseado no tipo/label do bloco
-DATA_GUIDE = {
-    "VENDOR_NAME": "nome_emissor",
-
-    "CNPJ": "CNPJ_emissor",
-
-    "ADDRESS_BLOCK": "endereco_emissor",
-
-    "CPF/CNPJ DO CONSUMIDOR": "CNPJ_CPF_consumidor",
-    "CPF/CNPJ CONSUMIDOR": "CNPJ_CPF_consumidor",
-    "CPF": "CNPJ_CPF_consumidor",
-
-    "INVOICE_RECEIPT_DATE": "data_emissao",
-
-    "EXTRATO NO.": "numero_nota_fiscal",
-    "EXTRATO N°": "numero_nota_fiscal",
-
-    "SAT NO.": "serie_nota_fiscal",
-    "SAT N°": "serie_nota_fiscal",
-
-    "TOTAL": "valor_total",
-
-    "AMOUNT_PAID": "forma_pgto"
-}
-
-# <BLOCKTYPE>: [LABELDETECTION ...]
-# Algumas variações existentes para aquele tipo de bloco
-ALLOWED_LABEL_PATTERNS = {
-    "INVOICE_RECEIPT_ID": ["extrato n°", "extrato no.", "sat n°", "sat no."],
-    "OTHER": ["cnpj", "cpf/cnpj do consumidor", "cpf/cnpj consumidor", "cpf", "sat no."]
-}
-
-ALLOWED_TYPES = [
-    "OTHER",
-    "VENDOR_NAME",
-    "ADDRESS_BLOCK",
-    "INVOICE_RECEIPT_ID",
-    "INVOICE_RECEIPT_DATE",
-    "TOTAL",
-    "AMOUNT_PAID"
-]
-
+from app.core.nfe_constants import DATA_GUIDE, ALLOWED_LABEL_PATTERNS, ALLOWED_BLOCK_TYPES
+import re
 
 def getLabelText(blockData):
     if (blockData.get("Label") is not None):
         return blockData["Label"].replace("\n", "")
-    return ""
+    return None
 
 def getValueText(blockData):
     if (blockData.get("Value") is not None):
         return blockData["Value"].replace("\n", "")
-    return ""
+    return None
+
+def getPaymentMethod(blockData):
+    
+    VALID_METHODS = {
+        "dinheiro": "dinheiro",
+        "pix": "pix",
+        "credito": "cartao_credito",
+        "cartao credito": "cartao_credito",
+        "cartao de credito": "cartao_credito",
+        "debito": "cartao_debito",
+        "cartao debito": "cartao_debito",
+        "cartao de debito": "cartao_debito"
+    }
+
+    normalizedLabel = nfe_utils.normalizeText(blockData.get("Label") or "").lower()
+    normalizedValue = nfe_utils.normalizeText(blockData.get("Value") or "").lower()
+    
+    if (normalizedLabel in VALID_METHODS):
+        return VALID_METHODS[normalizedLabel]
+    elif (normalizedValue in VALID_METHODS):
+        return VALID_METHODS[normalizedValue]
+    
+    return None
 
 # Retorna um hashmap mais compacto, contendo apenas as informações que vamos usar
 def extractBlockData(data):
-    label = data.get("LabelDetection") and data.get("LabelDetection")["Text"].replace(":", "").strip()
-    value = data.get("ValueDetection") and data.get("ValueDetection")["Text"]
+    label = data.get("LabelDetection") and re.sub(r'[.:]', "", data.get("LabelDetection")["Text"]).strip()
+    value = data.get("ValueDetection") and re.sub(r'[.:]', "", data.get("ValueDetection")["Text"]).strip()
     blockType = data["Type"]["Text"]
     confidence = data["Type"]["Confidence"]
 
@@ -71,15 +52,11 @@ def extractBlockData(data):
 # Atualiza os dados correspondentes à key passada
 def updateData(key, newData, data):
     DATA_TYPES = {
-        "nome_emissor": str,
         "CNPJ_emissor": int,
-        "endereco_emissor": str,
         "CNPJ_CPF_consumidor": int,
-        "data_emissao": str,
         "numero_nota_fiscal": int,
         "serie_nota_fiscal": int,
         "valor_total": float,
-        "forma_pgto": str
     }
 
     EXTRACT_FUNCS = {
@@ -87,33 +64,36 @@ def updateData(key, newData, data):
         "endereco_emissor": getValueText,
         "data_emissao": getValueText,
         "valor_total": getValueText,
-        "forma_pgto": getLabelText
+        "forma_pgto": getPaymentMethod,
     }
 
-    dtype = DATA_TYPES.get(key)
-    output = ""
+    output = None
     
-    # Formatamos o output baseado no tipo da key
-    if (dtype == int):
+    if (DATA_TYPES.get(key)):
         label = nfe_utils.extractDigits(newData.get("Label"))
         value = nfe_utils.extractDigits(newData.get("Value"))
-        output = label if nfe_utils.toInteger(label) else value if nfe_utils.toInteger(value) else ""
-
-    elif (dtype == float):
-        label = nfe_utils.extractFloat(newData.get("Label"))
-        value = nfe_utils.extractFloat(newData.get("Value"))
-        output = label if nfe_utils.toFloat(label) else value if nfe_utils.toFloat(value) else ""
-        output = nfe_utils.inferDecimal(output)
+        output = label if label else value if value else None
     
     # Se for <str> acessamos a função correspondente para decidir se usa 'Label' ou 'Value'
-    elif key in EXTRACT_FUNCS:
+    elif (key in EXTRACT_FUNCS):
         output = EXTRACT_FUNCS[key](newData)
+
+    if (not output): return
 
     newData["Output"] = output
 
-    # Se os novos dados forem mais confiáveis do que o existente, fazemos a substituição
+    # Insere ou atualiza os dados se forem mais confiáveis do que o existente.
     if key not in data or newData["Confidence"] > data[key]["Confidence"]:
         data[key] = newData
+            
+
+def getSummaryFields(json):
+    result = []
+    for value in json["ExpenseDocuments"][0]["SummaryFields"]:
+        blockData = extractBlockData(value)
+        result.append(blockData)
+
+    return result
 
 def analyzeJson(json):
     data = {}
@@ -121,7 +101,7 @@ def analyzeJson(json):
     for value in json["ExpenseDocuments"][0]["SummaryFields"]:
         textType = value["Type"]["Text"]
         
-        if textType.upper() not in ALLOWED_TYPES:
+        if textType.upper() not in ALLOWED_BLOCK_TYPES:
             continue
             
         blockData = extractBlockData(value)
