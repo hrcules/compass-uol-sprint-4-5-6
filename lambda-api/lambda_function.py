@@ -18,38 +18,7 @@ nlp = spacy.load("pt_core_news_md")
 
 
 def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
-    # Código que está dando erro com o bedrock com o claude 3 sonnet
-    # prompt = "Olá, LLM! Me diga se você está funcionando respondendo apenas com a frase: 'LLM ativo e respondendo'."
 
-    # body = json.dumps({
-    #     "anthropic_version": "bedrock-2023-05-31",
-    #     "max_tokens": 100,
-    #     "messages": [{
-    #         "role": "user",
-    #         "content": [{"type": "text", "text": prompt}]
-    #     }]
-    # })
-
-    # try:
-    #     response = bedrock_runtime_client.invoke_model(
-    #         body=body,
-    #         modelId="anthropic.claude-3-sonnet-20240229-v1:0",
-    #         accept="application/json",
-    #         contentType="application/json"
-    #     )
-
-    #     response_body = json.loads(response.get("body").read())
-    #     llm_response_text = response_body.get("content")[0].get("text")
-
-    #     print("Resposta da LLM:")
-    #     print(llm_response_text)
-    #     return {"mensagem": llm_response_text}
-
-    # except Exception as e:
-    #     print(f"Erro ao testar a LLM: {str(e)}")
-    #     return {"mensagem": f"Erro ao chamar LLM: {str(e)}"}
-
-    # Utilizando a Gemini como LLM
     google_api_key = os.environ.get("GOOGLE_API_KEY")
     if not google_api_key:
         print("AVISO: Chave da API do Google (GOOGLE_API_KEY) não encontrada. A pular o refinamento com LLM.")
@@ -70,10 +39,10 @@ def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
     {full_text}
     ---
     """
-    
+
     model_name = "gemini-1.5-flash-latest"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={google_api_key}"
-    
+
     headers = {
         "Content-Type": "application/json"
     }
@@ -88,11 +57,12 @@ def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
     }
 
     try:
-        response = requests.post(url, headers=headers, json=payload, timeout=25)
+        response = requests.post(url, headers=headers,
+                                 json=payload, timeout=25)
         response.raise_for_status()
 
         response_data = response.json()
-        
+
         generated_text = response_data['candidates'][0]['content']['parts'][0]['text']
         llm_data = json.loads(generated_text)
 
@@ -100,7 +70,8 @@ def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
 
         for key, value in llm_data.items():
             if key in data and data[key] is None and value is not None:
-                print(f"A atualizar o campo '{key}' com o valor do Gemini: '{value}'")
+                print(
+                    f"A atualizar o campo '{key}' com o valor do Gemini: '{value}'")
                 data[key] = value
 
     except requests.exceptions.RequestException as e:
@@ -131,9 +102,11 @@ def structure_nf_data(textract_response, text_response) -> dict[str, Any]:
 
     matcher = Matcher(nlp.vocab)
 
-    cnpj_pattern = [{"SHAPE": "dd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "/"}, {"SHAPE": "dddd"}, {"TEXT": "-"}, {"SHAPE": "dd"}]
+    cnpj_pattern = [{"SHAPE": "dd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "."}, {
+        "SHAPE": "ddd"}, {"TEXT": "/"}, {"SHAPE": "dddd"}, {"TEXT": "-"}, {"SHAPE": "dd"}]
     matcher.add("CNPJ", [cnpj_pattern])
-    cpf_pattern = [{"SHAPE": "ddd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "-"}, {"SHAPE": "dd"}]
+    cpf_pattern = [{"SHAPE": "ddd"}, {"TEXT": "."}, {"SHAPE": "ddd"}, {
+        "TEXT": "."}, {"SHAPE": "ddd"}, {"TEXT": "-"}, {"SHAPE": "dd"}]
     matcher.add("CPF", [cpf_pattern])
     serie_pattern = [{"LOWER": "série"}, {"IS_DIGIT": True}]
     matcher.add("SERIE", [serie_pattern])
@@ -149,19 +122,26 @@ def structure_nf_data(textract_response, text_response) -> dict[str, Any]:
     for match_id, start, end in matches:
         rule_id = nlp.vocab.strings[match_id]
         span = doc[start:end]
-        if rule_id == "CNPJ": output["CNPJ_emissor"] = span.text
-        elif rule_id == "CPF": output["CNPJ_CPF_consumidor"] = span.text
-        elif rule_id == "SERIE": output["serie_nota_fiscal"] = span[1].text
+        if rule_id == "CNPJ":
+            output["CNPJ_emissor"] = span.text
+        elif rule_id == "CPF":
+            output["CNPJ_CPF_consumidor"] = span.text
+        elif rule_id == "SERIE":
+            output["serie_nota_fiscal"] = span[1].text
 
     total_value = summary_fields.get("TOTAL")
     if total_value:
-        cleaned_value = "".join(char for char in total_value if char.isdigit() or char == ",")
+        cleaned_value = "".join(
+            char for char in total_value if char.isdigit() or char == ",")
         output["valor_total"] = cleaned_value.replace(",", ".")
 
     full_text_lower = full_text.lower()
-    if "pix" in full_text_lower: output["forma_pgto"] = "pix"
-    elif any(word in full_text_lower for word in ["dinheiro", "especie", "espécie"]): output["forma_pgto"] = "dinheiro"
-    elif any(word in full_text_lower for word in ["cartao", "cartão", "debito", "débito", "credito", "crédito"]): output["forma_pgto"] = "cartao"
+    if "pix" in full_text_lower:
+        output["forma_pgto"] = "pix"
+    elif any(word in full_text_lower for word in ["dinheiro", "especie", "espécie"]):
+        output["forma_pgto"] = "dinheiro"
+    elif any(word in full_text_lower for word in ["cartao", "cartão", "debito", "débito", "credito", "crédito"]):
+        output["forma_pgto"] = "cartao"
 
     return output, full_text
 
@@ -170,10 +150,13 @@ def process_and_store_invoice(bucket_name, filename, file_content):
     temp_key = f"temp/{filename}"
     s3_client.put_object(Bucket=bucket_name, Key=temp_key, Body=file_content)
 
-    expense_response = textract_client.analyze_expense(Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}})
-    text_response = textract_client.detect_document_text(Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}})
+    expense_response = textract_client.analyze_expense(
+        Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}})
+    text_response = textract_client.detect_document_text(
+        Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}})
 
-    initial_data, full_text = structure_nf_data(expense_response, text_response)
+    initial_data, full_text = structure_nf_data(
+        expense_response, text_response)
 
     final_data = refine_with_llm(initial_data, full_text)
 
@@ -181,7 +164,8 @@ def process_and_store_invoice(bucket_name, filename, file_content):
     folder = "Dinheiro" if payment_method in ["dinheiro", "pix"] else "Outros"
 
     final_key = f"NF/{folder}/{filename}"
-    s3_client.copy_object(Bucket=bucket_name, CopySource={"Bucket": bucket_name, "Key": temp_key}, Key=final_key)
+    s3_client.copy_object(Bucket=bucket_name, CopySource={
+                          "Bucket": bucket_name, "Key": temp_key}, Key=final_key)
     s3_client.delete_object(Bucket=bucket_name, Key=temp_key)
 
     return final_data
@@ -201,11 +185,14 @@ def lambda_handler(event, context):
         filename, file_content = "unknown_file", None
 
         for part in multipart_data.parts:
-            part_headers = {k.decode("utf-8", errors="ignore").lower(): v.decode("utf-8", errors="ignore") for k, v in part.headers.items()}
+            part_headers = {k.decode("utf-8", errors="ignore").lower(): v.decode(
+                "utf-8", errors="ignore") for k, v in part.headers.items()}
             disposition = part_headers.get("content-disposition")
             if disposition and "filename" in disposition:
-                params = dict(x.strip().split("=") for x in disposition.split(";") if "=" in x)
-                filename = params.get("filename", '"unknown_file"').strip('"').strip()
+                params = dict(x.strip().split("=")
+                              for x in disposition.split(";") if "=" in x)
+                filename = params.get(
+                    "filename", '"unknown_file"').strip('"').strip()
                 file_content = part.content
                 break
 
@@ -216,7 +203,8 @@ def lambda_handler(event, context):
         if not filename.lower().endswith(supported_formats):
             return {"statusCode": 415, "body": json.dumps({"message": f"Formato de arquivo inválido. Suportados: {supported_formats}"})}
 
-        final_data = process_and_store_invoice(BUCKET_NAME, filename, file_content)
+        final_data = process_and_store_invoice(
+            BUCKET_NAME, filename, file_content)
 
         return {"statusCode": 201, "body": json.dumps(final_data, ensure_ascii=False)}
 
