@@ -26,9 +26,9 @@ def extract_invoice_gemini(invoice_text: str) -> dict:
     1. Os campos a serem extraídos são: "nome_emissor", "CNPJ_emissor", "endereco_emissor",
        "CNPJ_CPF_consumidor", "data_emissao", "numero_nota_fiscal", "serie_nota_fiscal",
        "valor_total" e "forma_pgto".
-    2. Para "forma_pgto", extraia o método de pagamento exato mencionado no texto (Ex: "Dinheiro", "Cartão de Crédito", "Pix").
-    3. Se algum campo, incluindo "forma_pgto", não for encontrado, use o valor `null` no JSON.
-    4. Formate a data como "DD/MM/AAAA" e o valor total como string com ponto (ex: "150.75").
+    2. Para o campo "forma_pgto", extraia o método de pagamento exato mencionado no texto (Ex: "Dinheiro", "Cartão de Crédito", "Pix").
+    3. Para todos os outros campos, extraia o valor exatamente como ele está escrito no texto, sem nenhuma formatação ou alteração.
+    4. Se algum campo não for encontrado, use o valor `null` no JSON.
     5. Sua resposta deve conter APENAS o JSON, sem nenhuma outra palavra ou explicação.
 
     Texto para análise:
