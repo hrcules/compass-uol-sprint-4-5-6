@@ -5,11 +5,15 @@ import re #Biblioteca para procurar padrões em textos
 nlp = spacy.load("pt_core_news_sm")
 
 def tratar_dados(texto_extraido):
+    print("[INFO] Iniciando processamento NLP")
+    print(f"[DEBUG] Texto recebido para NLP: {texto_extraido}")
+
     texto = " ".join(texto_extraido)
     doc = nlp(texto) #Usado para transformar texto simples em algo mais estruturado e inteligente
 
     linhas = texto_extraido
     entidades = {ent.label_: ent.text for ent in doc.ents}
+    print(f"[DEBUG] Entidades encontradas: {entidades}")
 
     # Função auxiliar para aplicar regex em um texto
     def buscar(padrao, alvo=texto):
@@ -55,4 +59,5 @@ def tratar_dados(texto_extraido):
         "forma_pgto": forma_pgto
     }
 
+    print(f"[INFO] Dados finais estruturados: {json.dumps(dados,indent=2, ensure_ascii=False)}")
     return dados
