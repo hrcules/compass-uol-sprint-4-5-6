@@ -19,41 +19,75 @@ def ExtractTextFromDocument(file_bytes: bytes) -> list:
         for block in response.get("Blocks", [])
         if block["BlockType"] == "LINE"
     ]
- 
+
 def extrair_dados(extrair_texto: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_api_key}"
-    prompt = f"""
-    Analise o texto de uma nota fiscal e retorne um objeto JSON com os campos:
-    "nome_emissor": "<nome-fornecedor>",
-    "CNPJ_emissor": "00.000.000/0000-00",
-    "endereco_emissor": "<endereco-fornecedor>",
-    "CNPJ_CPF_consumidor": "000.000.000-00",
-    "data_emissao": "00/00/0000",
-    "numero_nota_fiscal": "123456",
-    "serie_nota_fiscal": "123",
-    "valor_total": "0000.00",
-    "forma_pgto": "<dinheiro/pix/outros>"
  
-    Importante: para campos não identificados, colocar None.
-    Texto da nota fiscal:
+    prompt = f"""
+    Você é um extrator de dados de notas fiscais. 
+    Analise o texto e retorne um JSON com os campos:
+    "nome_emissor", "CNPJ_emissor", "endereco_emissor", 
+    "CNPJ_CPF_consumidor", "data_emissao", "numero_nota_fiscal", 
+    "serie_nota_fiscal", "valor_total", "forma_pgto".
+    
+    Para campos não identificados, use null.
+    
+    Exemplo 1:
+    Texto:
+    Fornecedor: Supermercado ABC Ltda
+    CNPJ: 12.345.678/0001-99
+    Data: 01/09/2025
+    Número: 12345 Série: 1
+    Valor total: 250.00
+    Forma de pagamento: PIX
+    
+    Saída:
+    {{
+    "nome_emissor": "Supermercado ABC Ltda",
+    "CNPJ_emissor": "12.345.678/0001-99",
+    "endereco_emissor": null,
+    "CNPJ_CPF_consumidor": null,
+    "data_emissao": "01/09/2025",
+    "numero_nota_fiscal": "12345",
+    "serie_nota_fiscal": "1",
+    "valor_total": "250.00",
+    "forma_pgto": "pix"
+    }}
+    
+    Exemplo 2:
+    Texto:
+    Fornecedor: Padaria Pão Quente
+    CNPJ: 98.765.432/0001-11
+    Data: 15/08/2025
+    Número: 9876 Série: 2
+    Valor total: 50.00
+    Forma de pagamento: Dinheiro
+    
+    Saída:
+    {{
+    "nome_emissor": "Padaria Pão Quente",
+    "CNPJ_emissor": "98.765.432/0001-11",
+    "endereco_emissor": null,
+    "CNPJ_CPF_consumidor": null,
+    "data_emissao": "15/08/2025",
+    "numero_nota_fiscal": "9876",
+    "serie_nota_fiscal": "2",
+    "valor_total": "50.00",
+    "forma_pgto": "dinheiro"
+    }}
+    
+    Agora processe o seguinte texto:
     ---
     {extrair_texto}
     ---
     """
  
-    data = {
-        "contents": [{
-            "parts": [{
-                "text": prompt
-            }]
-        }]
-    }
- 
+    data = {"contents": [{"parts": [{"text": prompt}]}]}
     json_data = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(url, data=json_data, headers={'Content-Type': 'application/json'})
  
     try:
-        with urllib.request.urlopen(req) as response:
+        with urllib.request.urlopen(req, timeout=10) as response:
             response_body = json.loads(response.read())
             json_response_text = response_body["candidates"][0]["content"]["parts"][0]["text"]
  
