@@ -18,3 +18,26 @@ def upload_to_s3(file, filename):
     except Exception as e:
         log_event(f"Erro no upload para o S3: {e}")
         raise
+
+def move_to_payment_folder(filename, paymentType):
+    destination_folder = "outros"
+
+    if paymentType and paymentType.lower() in ["dinheiro", "pix"]:
+        destination_folder = paymentType.lower()
+    
+    source = f"notas/{filename}"
+    destination = f"{destination_folder}/{filename}"
+
+    try:
+        s3.copy_object(
+            Bucket=BUCKET_NAME,
+            CopySource={"Bucket": BUCKET_NAME, "Key": source},
+            Key=destination
+        )
+
+        s3.delete_object(Bucket=BUCKET_NAME, Key=source)
+        log_event(f"Arquivo {filename} movido para {destination_folder}/")
+
+    except Exception as e:
+        log_event(f"Erro ao mover o arquivo no S3: {e}")
+        raise
