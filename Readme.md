@@ -76,6 +76,46 @@ As notas são classificadas em pastas distintas no S3 (`dinheiro` ou `outros`) d
 
 ***
 
+## 🚀 DEPLOY NA AWS
+
+1. **Criar bucket no S3:**
+
+```bash
+python create_bucket.py
+```
+
+2. **Configurar permissiões no IAM:**
+Crie uma Role no IAM com permissões:
+
+- AmazonS3FullAccess
+- AmazonTextractFullAccess
+- CloudWatchLogsFullAccess
+
+3. **Empacotar a função Lambda:**
+
+```bash
+cd lambda_func
+pip install -r requirements.txt -t .
+zip -r9 ../lambda_package.zip .
+```
+
+4. **Criar a função no Lambda:**
+
+- Acesse o console AWS Lambda
+- Crie uma nova função --> Upload do **lambda_package.zip**
+- Configure as variáveis de ambiente:
+   - **BUCKET_NAME**
+   - **GEMINI_API_KEY**
+
+5. **Expor via API Gateway:**
+
+- Crie uma rota **POST /api/v1/invoice**
+- Integre com a função Lambda
+
+***
+
+***
+
 ## 🖥️ COMO UTILIZAR O SISTEMA
 
 1. **Clone o repositório:**
