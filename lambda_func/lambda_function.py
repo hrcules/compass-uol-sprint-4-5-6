@@ -32,7 +32,7 @@ def extrair_dados(extrair_texto: str) -> dict:
     
     Para campos não identificados, use null.
     
-    Exemplo 1:
+    Exemplo:
     Texto:
     Fornecedor: Supermercado ABC Ltda
     CNPJ: 12.345.678/0001-99
@@ -52,28 +52,6 @@ def extrair_dados(extrair_texto: str) -> dict:
     "serie_nota_fiscal": "1",
     "valor_total": "250.00",
     "forma_pgto": "pix"
-    }}
-    
-    Exemplo 2:
-    Texto:
-    Fornecedor: Padaria Pão Quente
-    CNPJ: 98.765.432/0001-11
-    Data: 15/08/2025
-    Número: 9876 Série: 2
-    Valor total: 50.00
-    Forma de pagamento: Dinheiro
-    
-    Saída:
-    {{
-    "nome_emissor": "Padaria Pão Quente",
-    "CNPJ_emissor": "98.765.432/0001-11",
-    "endereco_emissor": null,
-    "CNPJ_CPF_consumidor": null,
-    "data_emissao": "15/08/2025",
-    "numero_nota_fiscal": "9876",
-    "serie_nota_fiscal": "2",
-    "valor_total": "50.00",
-    "forma_pgto": "dinheiro"
     }}
     
     Agora processe o seguinte texto:
@@ -122,6 +100,9 @@ def mover_para_pasta_pagamento(bucket, key, forma_pgto):
     print(f"Arquivo movido para {novo_key}")
     return novo_key
 
+def substituir_none_por_string(dados: dict) -> dict:
+    return {k: ("None" if v is None else v) for k, v in dados.items()}
+
 def lambda_handler(event, context):
     try:
         headers = event.get("headers") or event.get("params", {}).get("header", {})
@@ -160,16 +141,18 @@ def lambda_handler(event, context):
                         "statusCode": 400,
                         "body": json.dumps({
                             "error": "Forma de pagamento não identificada. Arquivo não movido.",
-                            "dados_extraidos": dados_nf
+                            "dados_extraidos": substituir_none_por_string(dados_nf)
                         }, ensure_ascii=False)
                     }
 
                 novo_key = mover_para_pasta_pagamento(BucketName, original_key, dados_nf["forma_pgto"])
                 dados_nf["arquivo_s3"] = novo_key
 
+                dados_nf.pop("arquivo_s3", None)
+
                 return {
                     "statusCode": 200,
-                    "body": json.dumps(dados_nf, ensure_ascii=False)
+                    "body": json.dumps(substituir_none_por_string(dados_nf), ensure_ascii=False)
                 }
 
         return {
