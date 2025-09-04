@@ -5,13 +5,13 @@ import boto3
 import email
 import urllib.request
 import traceback
- 
+
 BucketName = os.environ.get("BUCKET_NAME")
 gemini_api_key = os.environ.get("GEMINI_API_KEY")
- 
+
 S3Client = boto3.client("s3")
 TextractClient = boto3.client("textract")
- 
+
 def ExtractTextFromDocument(file_bytes: bytes) -> list:
     response = TextractClient.detect_document_text(Document={"Bytes": file_bytes})
     return [
@@ -22,7 +22,7 @@ def ExtractTextFromDocument(file_bytes: bytes) -> list:
 
 def extrair_dados(extrair_texto: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_api_key}"
- 
+
     prompt = f"""
     Você é um extrator de dados de notas fiscais. 
     Analise o texto e retorne um JSON com os campos:
@@ -81,50 +81,47 @@ def extrair_dados(extrair_texto: str) -> dict:
     {extrair_texto}
     ---
     """
- 
+
     data = {"contents": [{"parts": [{"text": prompt}]}]}
     json_data = json.dumps(data).encode("utf-8")
     req = urllib.request.Request(url, data=json_data, headers={'Content-Type': 'application/json'})
- 
+
     try:
         with urllib.request.urlopen(req, timeout=10) as response:
             response_body = json.loads(response.read())
             json_response_text = response_body["candidates"][0]["content"]["parts"][0]["text"]
- 
+
             if json_response_text.strip().startswith("```json"):
                 json_response_text = json_response_text.strip()[7:-3]
- 
+
             return json.loads(json_response_text)
- 
+
     except Exception as e:
         print(f"Erro ao chamar a API Gemini: {e}")
         if hasattr(e, "read"):
             print(f"Detalhe do erro: {e.read().decode()}")
         return {"erro": "Falha ao processar com Gemini"}
- 
+
 def mover_para_pasta_pagamento(bucket, key, forma_pgto):
     forma_pgto_normalizada = (forma_pgto or "").strip().lower()
- 
-    if forma_pgto_normalizada == "dinheiro":
+
+    if forma_pgto_normalizada in ("dinheiro", "pix"):
         pasta_destino = "dinheiro/"
-    elif forma_pgto_normalizada == "pix":
-        pasta_destino = "pix/"
     else:
         pasta_destino = "outros/"
- 
+
     novo_key = f"{pasta_destino}{os.path.basename(key)}"
- 
+
     S3Client.copy_object(
         Bucket=bucket,
         CopySource={'Bucket': bucket, 'Key': key},
         Key=novo_key
     )
- 
     S3Client.delete_object(Bucket=bucket, Key=key)
- 
+
     print(f"Arquivo movido para {novo_key}")
     return novo_key
- 
+
 def lambda_handler(event, context):
     try:
         headers = event.get("headers") or event.get("params", {}).get("header", {})
@@ -134,50 +131,58 @@ def lambda_handler(event, context):
         )
         if not content_type:
             raise ValueError("Header 'Content-Type' não encontrado.")
- 
+
         body_decodificado = base64.b64decode(event["body"])
         msg = email.message_from_bytes(
             b"Content-Type: " + content_type.encode() + b"\r\n" + body_decodificado
         )
- 
+
         payload = msg.get_payload()
         if not isinstance(payload, list):
             return {
                 "statusCode": 400,
                 "body": json.dumps({"error": "Formato de mensagem inválido ou sem anexos."})
             }
- 
+
         for part in payload:
             if part.get_filename():
                 file_content = part.get_payload(decode=True)
- 
+
                 original_key = part.get_filename()
                 S3Client.put_object(Bucket=BucketName, Key=original_key, Body=file_content)
- 
+
                 extracted_lines = ExtractTextFromDocument(file_content)
- 
+
                 dados_nf = extrair_dados("\n".join(extracted_lines))
- 
-                if "forma_pgto" in dados_nf:
-                    novo_key = mover_para_pasta_pagamento(BucketName, original_key, dados_nf["forma_pgto"])
-                    dados_nf["arquivo_s3"] = novo_key
- 
+
+                if "forma_pgto" not in dados_nf or not dados_nf["forma_pgto"]:
+                    return {
+                        "statusCode": 400,
+                        "body": json.dumps({
+                            "error": "Forma de pagamento não identificada. Arquivo não movido.",
+                            "dados_extraidos": dados_nf
+                        }, ensure_ascii=False)
+                    }
+
+                novo_key = mover_para_pasta_pagamento(BucketName, original_key, dados_nf["forma_pgto"])
+                dados_nf["arquivo_s3"] = novo_key
+
                 return {
                     "statusCode": 200,
                     "body": json.dumps(dados_nf, ensure_ascii=False)
                 }
- 
+
         return {
             "statusCode": 400,
             "body": json.dumps({"error": "Nenhum arquivo encontrado no multipart."})
         }
- 
+
     except TextractClient.exceptions.UnsupportedDocumentException:
         return {
             "statusCode": 400,
             "body": json.dumps({"error": "Formato de documento não suportado pelo Textract (use JPG, PNG ou PDF)."})
         }
- 
+
     except Exception as e:
         print(traceback.format_exc())
         return {
