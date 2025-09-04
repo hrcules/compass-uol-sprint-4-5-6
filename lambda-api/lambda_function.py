@@ -17,20 +17,29 @@ nlp = spacy.load("pt_core_news_md")
 
 def clean_extracted_data(data: Dict[str, Any]) -> Dict[str, Any]:
     for key, value in data.items():
-        if isinstance(value, str):
+        if value is None or value == "null":
+            data[key] = "None"
+        elif isinstance(value, str):
             data[key] = value.replace("\n", " ").replace("\r", " ").strip()
             while "  " in data[key]:
                 data[key] = data[key].replace("  ", " ")
-        elif value is None:
-            data[key] = "None"
+            if not data[key] or data[key].lower() in ["null", "none", ""]:
+                data[key] = "None"
     return data
 
 
 def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
     google_api_key = os.environ.get("GOOGLE_API_KEY")
     if not google_api_key:
-        print("AVISO: Chave da API do Google não encontrada.")
+        print("[GEMINI] AVISO: Chave da API do Google não encontrada.")
         return data
+
+    missing_fields = [key for key, value in data.items() if value is None]
+    if not missing_fields:
+        print("[GEMINI] Nenhum campo em falta. Pulando refinamento com IA.")
+        return data
+
+    print(f"[GEMINI] Enviando para IA - Campos faltantes: {missing_fields}")
 
     prompt = f"""
     Extraia os seguintes dados de uma nota fiscal brasileira:
@@ -67,10 +76,11 @@ def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
         response.raise_for_status()
 
         generated_text = response.json()["candidates"][0]["content"]["parts"][0]["text"]
+        print("[GEMINI] IA respondeu com sucesso")
         return json.loads(generated_text)
 
     except Exception as e:
-        print(f"Erro no Gemini: {e}")
+        print(f"[GEMINI] Erro na IA: {e}")
         return data
 
 
@@ -134,16 +144,21 @@ def structure_nf_data(text_response) -> dict[str, Any]:
 
 
 def process_and_store_invoice(bucket_name, filename, file_content):
+    print(f"[S3] Salvando arquivo temporário: {filename}")
     temp_key = f"temp/{filename}"
     s3_client.put_object(Bucket=bucket_name, Key=temp_key, Body=file_content)
 
+    print(f"[TEXTRACT] Iniciando OCR para: {filename}")
     text_response = textract_client.detect_document_text(
         Document={"S3Object": {"Bucket": bucket_name, "Name": temp_key}}
     )
 
     initial_data, full_text = structure_nf_data(text_response)
+    print(f"[TEXTRACT] OCR concluído - {len(full_text)} caracteres extraídos")
+
     final_data = refine_with_llm(initial_data, full_text)
     final_data = clean_extracted_data(final_data)
+    print("[DADOS] Limpeza de dados concluída")
 
     payment_method = final_data.get("forma_pgto", "outros").lower()
 
@@ -165,6 +180,7 @@ def process_and_store_invoice(bucket_name, filename, file_content):
     else:
         folder = "Outros"
 
+    print(f"[S3] Organizando arquivo na pasta: {folder}")
     final_key = f"NF/{folder}/{filename}"
     s3_client.copy_object(
         Bucket=bucket_name,
@@ -172,11 +188,13 @@ def process_and_store_invoice(bucket_name, filename, file_content):
         Key=final_key,
     )
     s3_client.delete_object(Bucket=bucket_name, Key=temp_key)
+    print(f"[S3] Arquivo salvo em: {final_key}")
 
     return final_data
 
 
 def lambda_handler(event, context):
+    print(f"[INICIO] Processamento iniciado - Request ID: {context.aws_request_id}")
     BUCKET_NAME = os.environ["S3_BUCKET_NAME"]
     try:
         body_bytes = base64.b64decode(event["body"])
@@ -206,6 +224,7 @@ def lambda_handler(event, context):
                 )
                 filename = params.get("filename", '"unknown_file"').strip('"').strip()
                 file_content = part.content
+                print(f"[UPLOAD] Arquivo recebido: {filename}")
                 break
 
         if file_content is None:
@@ -216,6 +235,7 @@ def lambda_handler(event, context):
 
         supported_formats = (".jpg", ".jpeg", ".png", ".pdf", ".tiff")
         if not filename.lower().endswith(supported_formats):
+            print(f"[ERRO] Formato inválido: {filename}")
             return {
                 "statusCode": 415,
                 "body": json.dumps(
@@ -223,10 +243,14 @@ def lambda_handler(event, context):
                 ),
             }
 
+        print(f"[VALIDACAO] Formato válido: {filename}")
+
         final_data = process_and_store_invoice(BUCKET_NAME, filename, file_content)
+        print(f"[SUCESSO] Processamento concluído para: {filename}")
         return {"statusCode": 201, "body": json.dumps(final_data, ensure_ascii=False)}
 
     except Exception as e:
+        print(f"[ERRO] Falha no processamento: {str(e)}")
         print(traceback.format_exc())
         return {
             "statusCode": 500,
