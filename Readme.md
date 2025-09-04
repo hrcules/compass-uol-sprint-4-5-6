@@ -114,8 +114,6 @@ zip -r9 ../lambda_package.zip .
 
 ***
 
-***
-
 ## 🖥️ COMO UTILIZAR O SISTEMA
 
 1. **Clone o repositório:**
