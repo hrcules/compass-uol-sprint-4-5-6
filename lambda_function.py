@@ -1,8 +1,8 @@
 import json
 import os
 
-from app.services import textract_service as textract
-from app.processors import nlp_processor
+from app.services import textract_service
+from app.core import nfe_extraction_pipeline, nfe_utils
 from app import file_decoder
 
 BUCKET_NAME = os.environ["BUCKET_NAME"]
@@ -16,18 +16,15 @@ def lambda_handler(event, context):
 
         fileData = file_decoder.getFileData(event)
 
-        textractResponse = textract.analyzeImageBytes(fileData["Content"])
+        textractResponse = textract_service.analyzeImageBytes(fileData["Content"])
         print(f"Textract response: \n{textractResponse}")
 
-        data = nlp_processor.analyzeJson(textractResponse)
-        print(f"Dados obtidos: \n{data}")
+        finalResult = nfe_extraction_pipeline.extractNFEData(textractResponse)
 
-        jsonData = nlp_processor.toJson(data)
-        print(f"Dados formatados: \n{jsonData}")
+        print("==== Resultado final ====")
+        nfe_utils.printData(finalResult)
 
-        nlp_processor.printData(jsonData)
-
-        return {"statusCode": 200, "body": json.dumps(jsonData)}
+        return {"statusCode": 200, "body": json.dumps(finalResult)}
 
     except Exception as e:
         print(f"Erro: \n{e}")
