@@ -2,13 +2,13 @@ import boto3, os
 from app.logger import log_event
 
 try:
-    SSO_PROFILE = boto3.session.Session().available_profiles[0]
+    SSO_PROFILE = os.environ.get("AWS_PROFILE")
     session = boto3.Session(profile_name=SSO_PROFILE)
     s3 = session.client("s3", region_name="us-east-1")
 except Exception as e:
     s3 = boto3.client("s3", region_name="us-east-1")
 
-BUCKET_NAME = os.environ["BUCKET_NAME"]
+BUCKET_NAME = os.environ.get("BUCKET_NAME")
 
 def upload_to_s3(file, filename):
     try:
