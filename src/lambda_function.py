@@ -1,5 +1,6 @@
 from receberArquivo import receber_arquivo
-from textract import usar_textract, salvar
+from textract import usar_textract
+from orgS3 import salvar
 from llmGemini import uso_gemini
 import json
 import boto3
