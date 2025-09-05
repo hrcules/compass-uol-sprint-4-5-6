@@ -1,8 +1,9 @@
+
 from google import genai
 import json, re, os
 from app.logger import log_event
 
-GOOGLE_API_KEY = os.environ['GOOGLE_API_KEY']
+GOOGLE_API_KEY = os.environ.get("GOOGLE_API_KEY")
 client = genai.Client(api_key=GOOGLE_API_KEY)
 
 def gemini_extract_data(data):
