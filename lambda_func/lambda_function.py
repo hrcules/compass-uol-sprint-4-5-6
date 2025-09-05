@@ -24,18 +24,19 @@ def extrair_dados(extrair_texto: str) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={gemini_api_key}"
 
     prompt = f"""
-    Você é um extrator de dados de notas fiscais. 
+    Você é um extrator de dados de notas fiscais.
     Analise o texto e retorne um JSON com os campos:
-    "nome_emissor", "CNPJ_emissor", "endereco_emissor", 
-    "CNPJ_CPF_consumidor", "data_emissao", "numero_nota_fiscal", 
+    "nome_emissor", "CNPJ_emissor", "endereco_emissor",
+    "CNPJ_CPF_consumidor", "data_emissao", "numero_nota_fiscal",
     "serie_nota_fiscal", "valor_total", "forma_pgto".
     
     Para campos não identificados, use null.
     
-    Exemplo:
+    Exemplo 1:
     Texto:
     Fornecedor: Supermercado ABC Ltda
     CNPJ: 12.345.678/0001-99
+    Endereço: Rua das Flores, 123, Centro, São Paulo, SP
     Data: 01/09/2025
     Número: 12345 Série: 1
     Valor total: 250.00
@@ -45,13 +46,60 @@ def extrair_dados(extrair_texto: str) -> dict:
     {{
     "nome_emissor": "Supermercado ABC Ltda",
     "CNPJ_emissor": "12.345.678/0001-99",
-    "endereco_emissor": null,
+    "endereco_emissor": "Rua das Flores, 123, Centro, São Paulo, SP",
     "CNPJ_CPF_consumidor": null,
     "data_emissao": "01/09/2025",
     "numero_nota_fiscal": "12345",
     "serie_nota_fiscal": "1",
     "valor_total": "250.00",
     "forma_pgto": "pix"
+    }}
+    
+    Exemplo 2:
+    Texto:
+    Fornecedor: Padaria Pão Quente
+    CNPJ: 98.765.432/0001-11
+    Endereço: Av. Brasil, 500, Centro, Rio de Janeiro, RJ
+    Data: 15/08/2025
+    Número: 9876 Série: 2
+    Valor total: 50.00
+    Forma de pagamento: Dinheiro
+    
+    Saída:
+    {{
+    "nome_emissor": "Padaria Pão Quente",
+    "CNPJ_emissor": "98.765.432/0001-11",
+    "endereco_emissor": "Av. Brasil, 500, Centro, Rio de Janeiro, RJ",
+    "CNPJ_CPF_consumidor": null,
+    "data_emissao": "15/08/2025",
+    "numero_nota_fiscal": "9876",
+    "serie_nota_fiscal": "2",
+    "valor_total": "50.00",
+    "forma_pgto": "dinheiro"
+    }}
+    
+    Exemplo 3:
+    Texto:
+    Fornecedor: Loja de Eletrônicos XPTO
+    CNPJ: 11.222.333/0001-44
+    Endereço: Rua das Palmeiras, 45, Centro, Belo Horizonte, MG
+    CPF do consumidor: 123.456.789-00
+    Data: 20/07/2025
+    Número: 555 Série: 5
+    Valor total: 1999.90
+    Forma de pagamento: Cartão de Crédito
+    
+    Saída:
+    {{
+    "nome_emissor": "Loja de Eletrônicos XPTO",
+    "CNPJ_emissor": "11.222.333/0001-44",
+    "endereco_emissor": "Rua das Palmeiras, 45, Centro, Belo Horizonte, MG",
+    "CNPJ_CPF_consumidor": "123.456.789-00",
+    "data_emissao": "20/07/2025",
+    "numero_nota_fiscal": "555",
+    "serie_nota_fiscal": "5",
+    "valor_total": "1999.90",
+    "forma_pgto": "cartão de crédito"
     }}
     
     Agora processe o seguinte texto:
