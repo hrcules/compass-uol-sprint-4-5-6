@@ -1,11 +1,14 @@
-from app.core import nfe_utils
+import app.core.nfe_utils as nfe_utils
 from app.core.nfe_constants import DATA_GUIDE
-from app.processors import nlp_processor, llm_processor
 
-def mergeDicts(data1 = {}, data2 = {}):
+from app.processors.nlp_processor import nlp_extract_data, get_summary_fields
+from app.processors.llm_processor import gemini_extract_data
+from app.logger import log_event
+
+def merge_dicts(data1 = {}, data2 = {}):
     return data1 | data2
 
-def toJson(data):
+def to_json(data):
     newJson = {}
 
     for v in DATA_GUIDE.values():
@@ -16,35 +19,35 @@ def toJson(data):
 
     return newJson
 
-def formatJson(json):
+def format_json(json):
     result = {}
     for v in DATA_GUIDE.values():
         if (not json.get(v)):
             result[v] = "None"
             continue
         
-        masked = nfe_utils.applyMask(v, json[v])
+        masked = nfe_utils.apply_mask(v, json[v])
         result[v] = "None" if (len(masked) == 0) else masked
 
     return result
 
-def extractNFEData(json):
-    NLPResult = toJson(nlp_processor.analyzeJson(json))
-    print(f"Dados obtidos pelo NLP: \n{NLPResult}")
+def extract_nfe_data(json):
+    nlp_result = to_json(nlp_extract_data(json))
+    log_event(f"Dados obtidos pelo NLP: \n{nlp_result}")
 
-    if (len(NLPResult) < 9):
-        print("** Detectado campos não identificados, usando LLM para tentar completar. **")
-        blocks = nlp_processor.getSummaryFields(json)
-        finetuneErr, finetuneResult = llm_processor.titanFineTune(blocks)
+    if (len(nlp_result) < 9):
+        log_event("Usando LLM para tentar obter os campos faltando.")
+        blocks = get_summary_fields(json)
+        gemini_err, gemini_result = gemini_extract_data(blocks)
 
-        if (not finetuneErr):
-            print(f"Dados obtidos pelo LLM: \n{finetuneResult}")
-            merged = mergeDicts(finetuneResult, NLPResult)
-            finalResult = formatJson(merged)
+        if (not gemini_err):
+            log_event(f"Dados obtidos pelo LLM: \n{gemini_result}")
+            merged = merge_dicts(gemini_result, nlp_result)
+            final_result = format_json(merged)
         else:
-            print("Não foi possível utilizar o LLM, retornando o resultado obtido pela NLP")
-            finalResult = formatJson(NLPResult)
+            log_event("Não foi possível utilizar o LLM, retornando o resultado obtido pelo NLP")
+            final_result = format_json(gemini_result)
     else:
-        finalResult = formatJson(NLPResult)
+        final_result = format_json(nlp_result)
 
-    return finalResult
+    return final_result
