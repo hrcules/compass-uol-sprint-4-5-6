@@ -148,6 +148,9 @@ def mover_para_pasta_pagamento(bucket, key, forma_pgto):
     print(f"Arquivo movido para {novo_key}")
     return novo_key
 
+def substituir_none_por_string(dados: dict) -> dict:
+    return {k: ("None" if v is None else v) for k, v in dados.items()}
+
 def lambda_handler(event, context):
     try:
         headers = event.get("headers") or event.get("params", {}).get("header", {})
@@ -186,16 +189,18 @@ def lambda_handler(event, context):
                         "statusCode": 400,
                         "body": json.dumps({
                             "error": "Forma de pagamento não identificada. Arquivo não movido.",
-                            "dados_extraidos": dados_nf
+                            "dados_extraidos": substituir_none_por_string(dados_nf)
                         }, ensure_ascii=False)
                     }
 
                 novo_key = mover_para_pasta_pagamento(BucketName, original_key, dados_nf["forma_pgto"])
                 dados_nf["arquivo_s3"] = novo_key
 
+                dados_nf.pop("arquivo_s3", None)
+
                 return {
                     "statusCode": 200,
-                    "body": json.dumps(dados_nf, ensure_ascii=False)
+                    "body": json.dumps(substituir_none_por_string(dados_nf), ensure_ascii=False)
                 }
 
         return {
