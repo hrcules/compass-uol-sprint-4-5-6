@@ -3,7 +3,7 @@ from botocore.exceptions import ClientError
 from app.logger import log_event
 
 try:
-    SSO_PROFILE = boto3.session.Session().available_profiles[0]
+    SSO_PROFILE = os.environ.get("AWS_PROFILE")
     session = boto3.Session(profile_name=SSO_PROFILE)
     textract = session.client("textract", region_name="us-east-1")
 except Exception as e:
@@ -15,7 +15,7 @@ def textract_analyze_image(filename):
         response = textract.analyze_expense(
             Document={
                 "S3Object": {
-                    "Bucket": os.environ["BUCKET_NAME"],
+                    "Bucket": os.environ.get("BUCKET_NAME"),
                     "Name": f"notas/{filename}"
                     }
                 }
