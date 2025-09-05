@@ -17,26 +17,16 @@ def usar_textract(file_key, bucket_name):
     if doctext_response:
         logger.info("[INFO] Resposta do Textract recebida com sucesso")
 
-    campos_montados = montar_campos_texto(doctext_response)
+    campos_montados, texto_bruto = montar_campos_texto(doctext_response)
     logger.info(f"[DEBUG] Linhas extraidas do documento: {campos_montados}")
 
     dados_extraidos_spacy = tratar_dados(campos_montados)
     logger.info(f"[INFO] Dados estruturados via NLP: {json.dumps(dados_extraidos_spacy, indent=2, ensure_ascii=False)}")
 
 
-    return dados_extraidos_spacy
+    return dados_extraidos_spacy, texto_bruto
 
 
-
-def montar_campos_expense(expense_response, fields):
-
-    for doc in expense_response["ExpenseDocuments"]:
-        for field in doc["SummaryFields"]:
-            key = field.get("Type", {}).get("Text", "")
-            value = field.get("ValueDetection", {}).get("Text", "")
-            
-            if key and value:
-                fields[key] = value
 
 def montar_campos_texto(doctext_response):
     blocks = doctext_response.get("Blocks", [])
@@ -45,7 +35,8 @@ def montar_campos_texto(doctext_response):
         for line_block in blocks
         if line_block.get('BlockType') == 'LINE' and line_block.get('Text')
     ]
-    return lines
+
+    return lines, "\n".join(lines)
 
 def salvar(file_key, bucket_name, dados_extraidos):
     logger.info(f"[INFO] Iniciando salvamento do arquivo: {file_key}")

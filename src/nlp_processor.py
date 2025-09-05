@@ -1,5 +1,6 @@
 import spacy
 import re #Biblioteca para procurar padrões em textos
+import json
 
 # Modelo de português
 nlp = spacy.load("pt_core_news_sm")

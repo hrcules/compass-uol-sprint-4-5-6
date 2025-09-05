@@ -1,10 +1,12 @@
 from receberArquivo import receber_arquivo
 from textract import usar_textract, salvar
+from llmGemini import uso_gemini
 import json
 import boto3
 import os
 
 S3_BUCKET = os.environ.get('S3_BUCKET', 'bucket-de-arquivos')
+GOOGLE_API_KEY = os.environ.get('GOOGLE_API_KEY', '<YOUR_GoogleAPIKey_HERE>')
 
 def lambda_handler(event, context):
     print( "[INFO] Lambda iniciada.")
@@ -15,14 +17,16 @@ def lambda_handler(event, context):
         imagem_key = receber_arquivo(event)
         print(f"[INFO] Arquivo salvo no S3 com key {imagem_key}")
 
-        result_textract = usar_textract(imagem_key, S3_BUCKET)
+        result_textract, texto = usar_textract(imagem_key, S3_BUCKET)
         print(f"[INFO] Resultado do processamento NLP: {json.dumps(result_textract)}")
         
+        resultado_final = uso_gemini(GOOGLE_API_KEY, result_textract, texto)
+
         save = salvar(imagem_key, S3_BUCKET, result_textract)
 
         return {
             "statusCode": 200,
-            "body": json.dumps({"message": "Imagem processada", "dados": result_textract, "destino" : save}, indent=4, ensure_ascii=False)
+            "body": json.dumps(resultado_final, indent=4, ensure_ascii=False)
         }
 
     except Exception as e:
