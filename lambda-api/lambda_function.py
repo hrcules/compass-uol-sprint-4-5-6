@@ -1,11 +1,12 @@
 import base64
 import json
-import traceback
 import os
-import boto3
-import spacy
-import requests
+import traceback
 from typing import Any, Dict
+
+import boto3
+import requests
+import spacy
 from requests_toolbelt.multipart import decoder
 from spacy.matcher import Matcher
 
@@ -85,7 +86,6 @@ def refine_with_llm(data: Dict[str, Any], full_text: str) -> Dict[str, Any]:
 
 
 def structure_nf_data(text_response) -> dict[str, Any]:
-
     full_text = ""
     for block in text_response.get("Blocks", []):
         if block.get("BlockType") == "LINE":
@@ -161,24 +161,34 @@ def process_and_store_invoice(bucket_name, filename, file_content):
     print("[DADOS] Limpeza de dados concluída")
 
     payment_method = final_data.get("forma_pgto", "outros").lower()
+    try:
+        if "pix" in payment_method or "dinheiro" in payment_method:
+            folder = "Dinheiro"
+        elif any(
+            word in payment_method
+            for word in [
+                "cartao",
+                "cartão",
+                "credito",
+                "crédito",
+                "debito",
+                "débito",
+                "card",
+            ]
+        ):
+            folder = "Outros"
 
-    if "pix" in payment_method or "dinheiro" in payment_method:
-        folder = "Dinheiro"
-    elif any(
-        word in payment_method
-        for word in [
-            "cartao",
-            "cartão",
-            "credito",
-            "crédito",
-            "debito",
-            "débito",
-            "card",
-        ]
-    ):
-        folder = "Outros"
-    else:
-        folder = "Outros"
+    except Exception as e:
+        return {
+            "statusCode": 400,
+            "body": json.dumps(
+                {
+                    "message": "Não é possível direcionar ao bucket de forma de pagamento: campo 'Forma de Pagamento' está vazio.",
+                    "error": str(e),
+                },
+                ensure_ascii=False,
+            ),
+        }  # type: ignore
 
     print(f"[S3] Organizando arquivo na pasta: {folder}")
     final_key = f"NF/{folder}/{filename}"
