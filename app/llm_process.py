@@ -17,8 +17,8 @@ except KeyError:
 
 def refinementGemini(invoice_text: str) -> str:
     prompt_for_gemini = f"""
-    Você é um extrator de dados de notas fiscais.
-    Analise o texto e retorne um JSON com os campos:
+    Você atua como um analisador de notas fiscais.
+    Examine cuidadosamente o conteúdo do documento e forneça um JSON contendo os seguintes campos:
     "nome_emissor", "CNPJ_emissor", "endereco_emissor",
     "CNPJ_CPF_consumidor", "data_emissao", "numero_nota_fiscal",
     "serie_nota_fiscal", "valor_total", "forma_pgto".
@@ -32,72 +32,72 @@ def refinementGemini(invoice_text: str) -> str:
 
     Exemplo 1:
     Texto:
-    Fornecedor: Supermercado ABC Ltda
-    CNPJ: 12.345.678/0001-99
-    Endereço: Rua das Flores, 123, Centro, São Paulo, SP
-    Data: 01/09/2025
-    Número: 12345 Série: 1
-    Valor total: 250.00
-    Forma de pagamento: PIX
-    
+    Fornecedor: Livraria Saber
+    CNPJ: 45.678.123/0001-55
+    Endereço: Rua do Comércio, 200, Centro, Curitiba, PR
+    Data: 10/09/2025
+    Número: 1020 Série: 3
+    Valor total: 150.75
+    Forma de pagamento: Cartão de Crédito
+
     Saída:
     {{
-    "nome_emissor": "Supermercado ABC Ltda",
-    "CNPJ_emissor": "12.345.678/0001-99",
-    "endereco_emissor": "Rua das Flores, 123, Centro, São Paulo, SP",
+    "nome_emissor": "Livraria Saber",
+    "CNPJ_emissor": "45.678.123/0001-55",
+    "endereco_emissor": "Rua do Comércio, 200, Centro, Curitiba, PR",
     "CNPJ_CPF_consumidor": None,
-    "data_emissao": "01/09/2025",
-    "numero_nota_fiscal": "12345",
-    "serie_nota_fiscal": "1",
-    "valor_total": "250.00",
-    "forma_pgto": "pix"
+    "data_emissao": "10/09/2025",
+    "numero_nota_fiscal": "1020",
+    "serie_nota_fiscal": "3",
+    "valor_total": "150.75",
+    "forma_pgto": "cartão de crédito"
     }}
     
     Exemplo 2:
     Texto:
-    Fornecedor: Padaria Pão Quente
-    CNPJ: 98.765.432/0001-11
-    Endereço: Av. Brasil, 500, Centro, Rio de Janeiro, RJ
-    Data: 15/08/2025
-    Número: 9876 Série: 2
-    Valor total: 50.00
-    Forma de pagamento: Dinheiro
-    
+    Fornecedor: Mercado Central
+    CNPJ: 11.222.333/0001-66
+    Endereço: Av. Central, 500, Bairro Centro, Belo Horizonte, MG
+    Data: 12/10/2025
+    Número: 5500 Série: 1
+    Valor total: 78.20
+    Forma de pagamento: PIX
+
     Saída:
     {{
-    "nome_emissor": "Padaria Pão Quente",
-    "CNPJ_emissor": "98.765.432/0001-11",
-    "endereco_emissor": "Av. Brasil, 500, Centro, Rio de Janeiro, RJ",
-    "CNPJ_CPF_consumidor": None,
-    "data_emissao": "15/08/2025",
-    "numero_nota_fiscal": "9876",
-    "serie_nota_fiscal": "2",
-    "valor_total": "50.00",
-    "forma_pgto": "dinheiro"
+    "nome_emissor": "Mercado Central",
+    "CNPJ_emissor": "11.222.333/0001-66",
+    "endereco_emissor": "Av. Central, 500, Bairro Centro, Belo Horizonte, MG",
+    "CNPJ_CPF_consumidor": "98.765.432/0001-11",
+    "data_emissao": "12/10/2025",
+    "numero_nota_fiscal": "5500",
+    "serie_nota_fiscal": "1",
+    "valor_total": "78.20",
+    "forma_pgto": "pix"
     }}
     
     Exemplo 3:
     Texto:
-    Fornecedor: Loja de Eletrônicos XPTO
-    CNPJ: 11.222.333/0001-44
-    Endereço: Rua das Palmeiras, 45, Centro, Belo Horizonte, MG
-    CPF do consumidor: 123.456.789-00
-    Data: 20/07/2025
-    Número: 555 Série: 5
-    Valor total: 1999.90
-    Forma de pagamento: Cartão de Crédito
-    
+    Fornecedor: Café & Companhia
+    CNPJ: 99.888.777/0001-44
+    Endereço: Rua das Acácias, 45, Centro, Porto Alegre, RS
+    CPF do consumidor: 123.456.789-10
+    Data: 05/11/2025
+    Número: 305 Série: 2
+    Valor total: 35.50
+    Forma de pagamento: Dinheiro
+
     Saída:
     {{
-    "nome_emissor": "Loja de Eletrônicos XPTO",
-    "CNPJ_emissor": "11.222.333/0001-44",
-    "endereco_emissor": "Rua das Palmeiras, 45, Centro, Belo Horizonte, MG",
-    "CNPJ_CPF_consumidor": "123.456.789-00",
-    "data_emissao": "20/07/2025",
-    "numero_nota_fiscal": "555",
-    "serie_nota_fiscal": "5",
-    "valor_total": "1999.90",
-    "forma_pgto": "cartão de crédito"
+    "nome_emissor": "Café & Companhia",
+    "CNPJ_emissor": "99.888.777/0001-44",
+    "endereco_emissor": "Rua das Acácias, 45, Centro, Porto Alegre, RS",
+    "CNPJ_CPF_consumidor": "123.456.789-10",
+    "data_emissao": "05/11/2025",
+    "numero_nota_fiscal": "305",
+    "serie_nota_fiscal": "2",
+    "valor_total": "35.50",
+    "forma_pgto": "dinheiro"
     }}
 
     Texto para análise:
