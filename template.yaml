@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: Nome do bucket S3
+  GeminiApiKey:
+    Type: String
+    Description: Chave da API do Google Gemini
+    Default: "YOUR_GEMINI_API_KEY_HERE"
+
+Globals:
+  Function:
+    Timeout: 30
+    MemorySize: 512
+    Runtime: python3.10
+
+Resources:
+  InvoiceProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda-api/
+      Handler: lambda_function.lambda_handler
+      Timeout: 120
+      MemorySize: 1024
+      Layers:
+        - arn:aws:lambda:us-east-1:210954306265:layer:python-requeststoolbet-layer:1
+        - arn:aws:lambda:us-east-1:210954306265:layer:spacy-layer:2
+      Environment:
+        Variables:
+          S3_BUCKET_NAME: !Ref BucketName
+          GOOGLE_API_KEY: !Ref GeminiApiKey
+      Policies:
+        - S3FullAccessPolicy:
+            BucketName: !Ref BucketName
+        - TextractPolicy: {}
+      Events:
+        InvoiceApi:
+          Type: Api
+          Properties:
+            Path: /api/v1/invoice
+            Method: post
+            RestApiId: !Ref InvoiceApi
+
+  InvoiceApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: squad3
+      BinaryMediaTypes:
+        - "multipart/form-data"
+        - "image/jpg"
+        - "image/jpeg"
+        - "image/png"
+
+Outputs:
+  ApiEndpoint:
+    Description: "URL do endpoint da API"
+    Value: !Sub "https://${InvoiceApi}.execute-api.${AWS::Region}.amazonaws.com/squad3/api/v1/invoice"
+  BucketName:
+    Description: "Nome do bucket S3"
+    Value: !Ref BucketName
