@@ -1,0 +1,96 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: "Deploy SAM - Contribui\xE7\xE3o Maria - Processamento de Notas Fiscais"
+Globals:
+  Function:
+    Timeout: 900
+    MemorySize: 1024
+    Runtime: python3.11
+Parameters:
+  GeminiApiKey:
+    Type: String
+    Description: Chave da API do Gemini AI
+    NoEcho: true
+Resources:
+  InvoiceBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName:
+        Fn::Sub: ${AWS::StackName}-invoices-${AWS::AccountId}
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+  InvoiceApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowMethods: '''POST, OPTIONS'''
+        AllowHeaders: '''Content-Type, Authorization, X-Amz-Date, X-Api-Key, X-Amz-Security-Token'''
+        AllowOrigin: '''*'''
+      BinaryMediaTypes:
+      - multipart/form-data
+      - application/octet-stream
+      - '*/*'
+  InvoiceProcessorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: InvoiceProcessorFunction
+      Handler: main.lambda_handler
+      Description: Processamento de Notas Fiscais - Squad 2
+      Environment:
+        Variables:
+          BUCKET_NAME:
+            Ref: InvoiceBucket
+          GEMINI_API_KEY:
+            Ref: GeminiApiKey
+          PYTHONIOENCODING: utf-8
+          LC_ALL: C.UTF-8
+      Policies:
+      - S3FullAccessPolicy:
+          BucketName:
+            Ref: InvoiceBucket
+      - Version: '2012-10-17'
+        Statement:
+        - Effect: Allow
+          Action:
+          - textract:AnalyzeDocument
+          - textract:DetectDocumentText
+          Resource: '*'
+        - Effect: Allow
+          Action:
+          - logs:CreateLogGroup
+          - logs:CreateLogStream
+          - logs:PutLogEvents
+          Resource: '*'
+      Events:
+        UploadApi:
+          Type: Api
+          Properties:
+            Path: /upload
+            Method: post
+            RestApiId:
+              Ref: InvoiceApi
+    Metadata:
+      SamResourceId: InvoiceProcessorFunction
+Outputs:
+  ApiUrl:
+    Description: URL da API para upload
+    Value:
+      Fn::Sub: https://${InvoiceApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/upload
+  BucketName:
+    Description: Nome do bucket S3
+    Value:
+      Ref: InvoiceBucket
+  LambdaName:
+    Description: "Nome da fun\xE7\xE3o Lambda"
+    Value:
+      Ref: InvoiceProcessorFunction
+  StackName:
+    Description: Nome da stack CloudFormation
+    Value:
+      Ref: AWS::StackName
