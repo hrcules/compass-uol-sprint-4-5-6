@@ -69,7 +69,7 @@ def lambda_handler(event, context):
             print(f"[ERROR] Erro na organização do arquivo: {str(e)}")
         return {
             "statusCode": 200,
-            "body": json.dumps({"status": "Success"}, resultado_final, indent=4, ensure_ascii=False)
+            "body": json.dumps(resultado_final, indent=4, ensure_ascii=False)
         }
 
     except Exception as e:
