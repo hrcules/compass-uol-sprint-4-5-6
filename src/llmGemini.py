@@ -25,9 +25,10 @@ def uso_gemini(api_key, dados_nota_fiscal, texto_textract):
     - Compare the raw text with the provided SpaCy dictionary.
     - Correct any inconsistencies or incomplete words (e.g., "SUPERMERCAOO GIGA" → "SUPERMERCADO GIGA").
     - If SpaCy extraction is missing or incorrect, fix it based on the raw text.
-    - If a value cannot be found in either input, leave the corresponding field as "None".
+    - If a value cannot be found in either input, leave the corresponding field as a "None" string, not null.
     - Use contextual knowledge to infer corrections when possible.
     - Respond **ONLY** with the final JSON object. Do not include explanations, code, or any other text.
+    - The forma_pgto field must return only dinheiro/pix or outros
 
     **JSON Model:**
     {
