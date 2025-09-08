@@ -50,6 +50,7 @@ As notas são classificadas em pastas distintas no S3 (dinheiro ou outros) de ac
 ```
 bucket/
 ├── temp/         # Arquivos temporários
+├── etc/          # Configurações e logs
 └── NF/
     ├── Dinheiro/   # PIX e dinheiro
     └── Outros/     # Cartão e outros métodos
@@ -59,9 +60,60 @@ bucket/
 
 ## 🚀 Como Rodar o Projeto
 
+### 📋 Pré-requisitos
 
+**Obrigatórios:**
+- **Conta AWS** com permissões de administrador
+- **Python 3.9+** instalado
+- **AWS CLI** configurado
+- **SAM CLI** instalado
 
-### 📤 Testando a API
+**Configurar credenciais AWS:**
+```bash
+# Opção 1: Credenciais diretas
+aws configure
+
+# Opção 2: SSO 
+aws configure sso
+
+# Verificar se está funcionando
+aws sts get-caller-identity
+```
+
+**Instalar SAM CLI:**
+- Windows: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
+- Linux/Mac: `brew install aws-sam-cli`
+
+**Chave API do Gemini :**
+1. Acesse: https://aistudio.google.com/apikey
+2. Faça login com sua conta Google
+3. Clique em "Create API Key"
+4. Copie a chave gerada
+5. Cole quando solicitado durante o `python setup.py`
+
+> **Nota:** Sem a chave do Gemini, o sistema usará apenas spaCy para extração (menos preciso).
+
+### ⚡ Agora só rodar clonar nosso projeto!
+
+```bash
+git clone https://github.com/Compass-pb-aws-2025-JUNHO/sprints-4-5-6-junho.git
+cd sprints-4-5-6-junho
+pip install -r requirements.txt
+python setup.py
+```
+
+**Ao final do setup, você receberá:**
+```
+[API] https://sua-api-unica.execute-api.us-east-1.amazonaws.com/squad3/api/v1/invoice
+
+[TESTE] Para testar via Postman:
+POST: https://sua-api-unica.execute-api.us-east-1.amazonaws.com/squad3/api/v1/invoice
+Body: form-data, Key: file (File), Value: selecionar nota fiscal
+```
+
+> **Use SUA URL específica** que aparecerá no final do setup para testar!
+
+### 📤 Testando nossa API
 
 Use a URL de saída (`ApiEndpoint`) para enviar uma nota fiscal para processamento.
 
@@ -121,6 +173,17 @@ Após o processamento bem-sucedido, a API retornará o status `201 Created` e um
   - CloudWatch Logs automático.
   - Rastreamento de Request ID.
   - Tratamento de exceções com stack trace.
+
+-----
+
+## ⚠️ Dificuldades Encontradas
+
+- Configuração de Layers personalizadas
+- Configuração correta de variáveis de ambiente na Lambda (S3_BUCKET_NAME e GOOGLE_API_KEY)
+- Configuração do API Gateway para aceitar uploads multipart/form-data
+- Ajuste de timeout (120s) e memória (1024MB) da Lambda para processamento adequado
+- Gerenciamento de buckets separados (na parte do deploy via SAM)
+- Configuração da chave API do Gemini para extração precisa de dados
 
 -----
 
