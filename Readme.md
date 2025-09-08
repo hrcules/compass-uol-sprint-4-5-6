@@ -81,8 +81,7 @@ aws sts get-caller-identity
 ```
 
 **Instalar SAM CLI:**
-- Windows: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
-- Linux/Mac: `brew install aws-sam-cli`
+- Windows/Linux/Mac: https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/install-sam-cli.html
 
 **Chave API do Gemini :**
 1. Acesse: https://aistudio.google.com/apikey
