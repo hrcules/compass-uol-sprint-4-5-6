@@ -171,7 +171,7 @@ https://odi0y86z78.execute-api.us-east-1.amazonaws.com/v1/invoice
 ***
 
 ## 📌 STATUS DO PROJETO
-![Badge Em Desenvolvimento](http://img.shields.io/static/v1?label=STATUS&message=EM%20DESENVOLVIMENTO&color=blue&style=for-the-badge)
+![Badge Concluído](http://img.shields.io/static/v1?label=STATUS&message=CONCLUÍDO&color=brightgreen&style=for-the-badge)
 
 ***
 
