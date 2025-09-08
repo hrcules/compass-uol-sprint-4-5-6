@@ -94,7 +94,8 @@ bucket-name/
 
 - Refinamento do texto extraído para gerar uma **resposta estruturada** usando o **Gemini AI (LLM)**
 - Tratamento de encoding de caracteres especiais em ambiente AWS Lambda
-- Configuração adequada de timeout para processamento de documentos complexos
+- Dificuldade na organização e estruturação de bibliotecas nas layers do AWS Lambda.
+- Ao ser enviado notas fiscais com qualidade inferior, o textract ás vezes falhava na análise e extração de alguns campos, foi preciso corrigir isso usando a LLM.
 - Na tentativa de uso do Spacy no projeto foram encontradas muitas dificuldades na extração de alguns dados, devido á variedade de padrões de formatação dos campos nas Notas Fiscais brasileiras.
 
 ## Autores
