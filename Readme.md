@@ -2,6 +2,10 @@
 
 Avaliação das quarta, quinta e sexta sprints do Scholarship Compass UOL para formação em Inteligência Artificial para AWS.
 
+## Visão Geral
+
+### API que extrai informações de imagens de notas ou cupons fiscais, e as organiza em um bucket S3 com base em sua forma de pagamento
+
 ## 👥 Autores (Squad 5)
 **João Matheus Alves Costa**
 
@@ -12,8 +16,62 @@ Avaliação das quarta, quinta e sexta sprints do Scholarship Compass UOL para f
 **Cauê Marques Martins Santos**
 
 ---
-# Como testar?
+## Tecnologias Utilizadas
+ 
+### Linguagem de Programação
+ 
+- **Python 3.x:** Linguagem principal utilizada para desenvolvimento das funções Lambda e processamento de dados
+ 
+### Serviços AWS
+ 
+- **Amazon Textract:** Serviço de OCR para extração de texto de documentos e notas fiscais
+- **AWS Lambda:** Computação serverless para execução do código de processamento
+- **Amazon S3:** Armazenamento de arquivos e organização das notas fiscais processadas
+- **Amazon API Gateway:** Interface para recebimento de requisições HTTP e upload de arquivos
+- **Amazon CloudWatch:** Monitoramento e logging das execuções das funções Lambda
+- **AWS CDK:** Infraestrutura como código para deploy automatizado da stack AWS
+ 
+### Frameworks e Bibliotecas
+ 
+- **SpaCy:** Biblioteca de NLP para processamento de linguagem natural e reconhecimento de entidades
+- **pt_core_news_sm:** Modelo em português para o SpaCy
+- **Boto3:** SDK da AWS para integração com serviços AWS
+ 
+### IA Generativa
+ 
+- **Google Gemini 1.5 Flash:** Modelo de linguagem para validação e correção dos dados extraídos
+ 
 
+---
+## 📂Estrutura de pastas
+
+```
+📂 projeto
+├── 📂 assets
+├── 📂 cdk
+│   ├── 📂 cdk
+│   ├── 📂 tests
+│   ├── .gitignore
+│   ├── README.md
+│   ├── app.py
+│   ├── cdk.json
+│   ├── infra_stack.py
+│   ├── requirements-dev.txt
+│   ├── requirements.txt
+│   └── source.bat
+├── 📂 layer
+    ├── spacy_layerv3.zip
+├── 📂 src
+│   ├── lambda_function.py
+│   ├── llmGemini.py
+│   ├── nlp_processor.py
+│   ├── orgS3.py
+│   ├── receberArquivo.py
+│   └── textract.py
+
+```
+---
+# Como testar?
 
 
 ## 🚀 Pré-requisitos
