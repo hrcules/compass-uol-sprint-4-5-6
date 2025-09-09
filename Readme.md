@@ -71,6 +71,14 @@ Avaliação das quarta, quinta e sexta sprints do Scholarship Compass UOL para f
 
 ```
 ---
+
+## Dificuldades Encontradas
+
+- Fotos dos documentos fiscais com má qualidade impactam diretamente no desempenho do textract.
+- Dificuldades para subir a layer necessária para rodar o projeto nas lambdas da AWS.
+- Dificuldades iniciais para configurações do API Gateway para receber a imagem como form-data na requisição
+
+---
 # Como testar?
 
 
