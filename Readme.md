@@ -95,7 +95,7 @@ aws sts get-caller-identity
 ### ⚡ Agora só rodar clonar nosso projeto!
 
 ```bash
-git clone https://github.com/Compass-pb-aws-2025-JUNHO/sprints-4-5-6-junho.git
+git clone -b squad-3 https://github.com/Compass-pb-aws-2025-JUNHO/sprints-4-5-6-junho.git
 cd sprints-4-5-6-junho
 pip install -r requirements.txt
 python setup.py
@@ -133,6 +133,22 @@ curl --location 'https://iezayfv3vj.execute-api.us-east-1.amazonaws.com/squad3/a
 curl --location 'https://iezayfv3vj.execute-api.us-east-1.amazonaws.com/squad3/api/v1/invoice' `
 --form 'file=@"/caminho/para/sua/nota_fiscal.png"'
 ```
+
+-----
+
+#### 📱 Testando via Postman
+ 
+1. **Abra o Postman** e crie uma nova requisição
+2. **Método**: Selecione `POST`
+3. **URL**: Cole sua URL específica da API
+   ```
+   https://sua-api-unica.execute-api.us-east-1.amazonaws.com/squad3/api/v1/invoice
+   ```
+4. **Body**:
+   - Selecione `form-data`
+   - **Key**: `file` (tipo: File)
+   - **Value**: Selecione uma nota fiscal (.jpg, .png, .pdf)
+5. **Enviar**: Clique em `Send`
 
 -----
 
